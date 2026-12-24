@@ -197,11 +197,7 @@ function AppContent() {
               <div className="brand-mark" aria-hidden="true">
                 <RouteIcon size={23} />
               </div>
-              <span>
-                Маршрут
-                <br />
-                без барьеров
-              </span>
+              <span>Дойду</span>
             </header>
             <div className="locator">
               <span>
