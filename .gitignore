@@ -1,0 +1,7 @@
+.env*
+node_modules/
+dist/
+.autopilot/serve.pid
+test-results/
+playwright-report/
+*.tsbuildinfo

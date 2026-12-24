@@ -1,0 +1,185 @@
+.session-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.session-stack > * {
+  min-width: 0;
+}
+.session-stack .surface {
+  padding: clamp(0.75rem, 4vw, 1.25rem);
+}
+.session-stack h1,
+.session-stack h2,
+.session-stack p {
+  margin: 0;
+}
+.session-eyebrow {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--muted);
+}
+.session-tabs,
+.session-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.session-tabs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+.session-tabs button,
+.session-actions button {
+  min-width: 0;
+  padding-inline: clamp(0.4rem, 2vw, 1rem);
+  overflow-wrap: anywhere;
+}
+.session-tabs button[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 -3px var(--primary);
+}
+.session-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+.session-progress progress {
+  width: 100%;
+}
+progress {
+  accent-color: var(--primary);
+  height: 0.65rem;
+}
+.session-instruction {
+  display: grid;
+  gap: 0.8rem;
+  border-top: 5px solid var(--primary);
+}
+.session-instruction svg {
+  color: var(--primary);
+}
+.session-map svg,
+.survey-scene .survey-illustration {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.session-map,
+.survey-scene {
+  display: grid;
+  gap: 0.75rem;
+}
+.session-link {
+  text-align: center;
+  text-decoration: none;
+  display: block;
+}
+.session-stack fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.session-stack fieldset legend {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.survey-routes {
+  margin: 0 0 1rem;
+  padding: 0.5rem;
+}
+.survey-routes label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.survey-routes input {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+}
+.survey-routes span {
+  min-width: 0;
+}
+.session-stack fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.session-stack fieldset input {
+  min-height: 2rem;
+}
+.session-stack select,
+.session-stack textarea {
+  width: 100%;
+}
+.session-actions button {
+  overflow-wrap: anywhere;
+}
+.session-stack .alert {
+  align-items: start;
+  flex-wrap: wrap;
+}
+@media (max-width: 360px) {
+  .session-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.session-distance {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.session-distance p {
+  display: grid;
+  line-height: 1.1;
+}
+.session-distance span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.session-distance strong {
+  font-size: 2.7rem;
+}
+.session-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 0.9rem;
+}
+.session-map summary {
+  cursor: pointer;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.session-map summary::before {
+  content: "▸";
+  margin-right: 0.5rem;
+}
+.session-map details[open] summary::before {
+  content: "▾";
+}
+.session-simulation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.session-map ol {
+  padding-left: 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.session-stack fieldset label {
+  min-height: 48px;
+}
+.session-link {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

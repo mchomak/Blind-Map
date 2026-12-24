@@ -1,0 +1,62 @@
+:root {
+  --font-family: "Golos Text", system-ui, sans-serif;
+  font-family: var(--font-family);
+  --font-base: 1.125rem;
+  --leading: 1.5;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --control-min: 48px;
+  --primary-control-min: 56px;
+  --critical-control-min: 64px;
+  --shell-width: 460px;
+  --warning: #ffe34c;
+  --on-warning: #101820;
+  --bg: #102238;
+  --surface: #1d344c;
+  --text: #fff;
+  --muted: #d0dbe7;
+  --border: #9aafc1;
+  --primary: #ffe34c;
+  --on-primary: #101820;
+  --focus: #ffe34c;
+  --error: #ffc5c5;
+  --success: #b5edc7;
+}
+html[data-theme="light"] {
+  --bg: #f4f6f7;
+  --surface: #fff;
+  --text: #102238;
+  --muted: #43586b;
+  --border: #687887;
+  --primary: #ffe34c;
+  --on-primary: #101820;
+  --focus: #163f73;
+  --error: #8a2020;
+  --success: #185e35;
+}
+html[data-theme="contrast"] {
+  --bg: #000;
+  --surface: #000;
+  --text: #fff;
+  --muted: #fff;
+  --border: #fff;
+  --primary: #ffe34c;
+  --on-primary: #000;
+  --focus: #ffe34c;
+  --error: #ffc5c5;
+  --success: #b5edc7;
+}
+html[data-scale="large"] {
+  --font-base: 1.35rem;
+}
+html[data-scale="huge"] {
+  --font-base: 1.65rem;
+}
