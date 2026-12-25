@@ -37,9 +37,12 @@ import { Survey } from "./features/Survey";
 import Styleguide from "./styleguide/Styleguide";
 import { guardedPath } from "./screens/routing";
 import { RoutePreview } from "./screens/RoutePreview";
+import { initialSearch, ProfilePicker, profiles, Test1Home, Test1Search } from "./screens/Test1Discovery";
 import "./screens/screens.css";
+import "./styles/test-1.css";
 
 const pathNow = () => window.location.hash.slice(1) || "/";
+const test1 = /^\/test_1\/?$/.test(window.location.pathname);
 function AppContent() {
   const store = useStore();
   const [path, setPath] = useState(() => guardedPath(pathNow(), null));
@@ -49,6 +52,14 @@ function AppContent() {
   const [where, setWhere] = useState(false);
   const [showAlternatives, setShowAlternatives] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [search, setSearch] = useState(initialSearch);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
+  const profile = store.settings.profile;
+  const picking = test1 && (!profile || path === "/profile");
+  const snapshots = useRef(new Map<string, { id: string; scroll: number }>());
+  const returning = useRef(false);
+  const lastPath = useRef(path);
   const activeRoute = useRef<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -60,27 +71,59 @@ function AppContent() {
         return;
       }
       if (!next.startsWith("/navigate/")) activeRoute.current = null;
+      lastPath.current = next;
       setPath(next);
       setShowAlternatives(false);
+      const snapshot = returning.current ? snapshots.current.get(next) : undefined;
+      returning.current = false;
       requestAnimationFrame(() => {
+        const control = snapshot && document.getElementById(snapshot.id);
+        if (control) {
+          window.scrollTo(0, snapshot.scroll);
+          control.focus({ preventScroll: true });
+          return;
+        }
         const heading = mainRef.current?.querySelector<HTMLElement>("h1");
         heading?.setAttribute("tabindex", "-1");
         window.scrollTo(0, 0);
         heading?.focus({ preventScroll: true });
       });
     };
+    const onPop = () => {
+      if (test1 && lastPath.current !== pathNow()) returning.current = true;
+    };
     update();
     window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", onPop);
+    };
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = store.settings.theme;
     document.documentElement.dataset.scale = store.settings.textScale;
   }, [store.settings.theme, store.settings.textScale]);
-  const go = (to: string) => {
+  const go = (to: string, replace = false) => {
+    if (test1) {
+      if (pathNow() === to) return;
+      const id = document.activeElement?.id;
+      if (id) snapshots.current.set(path, { id, scroll: window.scrollY });
+      if (replace) window.history.replaceState(window.history.state, "", `#${to}`);
+      else window.history.pushState({ doyduBack: true }, "", `#${to}`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      return;
+    }
     window.location.hash = to;
   };
   const back = (fallback: string) => {
+    if (test1) {
+      if (window.history.state?.doyduBack) {
+        returning.current = true;
+        window.history.back();
+      } else go(fallback);
+      return;
+    }
     if (window.history.length > 1) window.history.back();
     else go(fallback);
   };
@@ -92,6 +135,12 @@ function AppContent() {
     setQuery("");
     setCategory(undefined);
     setSurveyed(false);
+  };
+  const openPlace = (id: string) => {
+    setRecent((previous) => [id, ...previous.filter((item) => item !== id)].slice(0, 8));
+    const available = routesForPlace(id);
+    const direct = recommendedRoute(id) ?? (available.length === 1 ? available[0] : undefined);
+    go(direct ? `/route/${direct.id}` : `/place/${id}`);
   };
   const active =
     path === "/favorites"
@@ -120,7 +169,22 @@ function AppContent() {
       )}
     </form>
   );
-  const placeCard = (place: (typeof places)[number]) => (
+  const placeCard = (place: (typeof places)[number]) => test1 ? (
+    <article className="v3-place" key={place.id}>
+      <button id={`open-${place.id}`} className="v3-place-open" onClick={() => openPlace(place.id)}>
+        <span><strong>{place.name}</strong><small>{place.demoAddress} · {place.distanceM} м</small>
+        <small>{routesForPlace(place.id).some((item) => ["L2", "L3"].includes(item.surveyStatus)) ? "Есть обследованный маршрут" : "Нет обследованного маршрута"}</small></span>
+        <ArrowRight aria-hidden="true" />
+      </button>
+      <Button variant="quiet" aria-label={`${store.favoritePlaceIds.includes(place.id) ? "Убрать" : "Сохранить"} место ${place.name}`} onClick={(event) => {
+        const removing = store.favoritePlaceIds.includes(place.id);
+        const next = event.currentTarget.closest("article")?.nextElementSibling?.querySelector("button");
+        const persisted = store.togglePlace(place.id);
+        setStatus(`${removing ? "Место убрано из избранного." : "Место добавлено в избранное."}${persisted ? "" : " Только в текущем сеансе."}`);
+        if (path === "/favorites") requestAnimationFrame(() => (next ?? document.getElementById("favorite-places"))?.focus());
+      }}>{store.favoritePlaceIds.includes(place.id) ? "Убрать место" : "Сохранить место"}</Button>
+    </article>
+  ) : (
     <article className="place-row" key={place.id}>
       <div>
         <h2>{place.name}</h2>
@@ -186,7 +250,31 @@ function AppContent() {
     </article>
   );
   let content: React.ReactNode;
-  if (path === "/" || path === "/search") {
+  if (picking) {
+    content = <ProfilePicker back={profile ? () => back("/settings") : undefined} choose={(value) => {
+      store.setSettings({ profile: value });
+      if (profile) back("/settings");
+      else if (path !== "/") go("/");
+      else requestAnimationFrame(() => {
+        const heading = mainRef.current?.querySelector("h1");
+        heading?.setAttribute("tabindex", "-1");
+        heading?.focus();
+      });
+    }} />;
+  } else if (test1 && profile && path === "/") {
+    content = <Test1Home profile={profile} go={(to) => {
+      if (to === "/search") setSearch(initialSearch);
+      go(to);
+    }} open={openPlace} />;
+  } else if (test1 && (path === "/search" || path === "/categories")) {
+    content = <Test1Search state={search} update={(patch) => setSearch((previous) => ({ ...previous, ...patch }))} history={recent} clearHistory={() => { setRecent([]); setStatus("История очищена."); }} back={() => back("/")} renderPlace={placeCard}
+      categoryScreen={path === "/categories" ? { choose: (category) => {
+        setSearch({ ...initialSearch, category });
+        go("/search", true);
+      } } : undefined} />;
+  } else if (test1 && path === "/position") {
+    content = <div className="stack"><AppHeader title="Где я?" onBack={() => back("/")} showBackLabel /><div className="surface"><h2>Условная позиция</h2><p>Демонстрационная площадь, у Лесной улицы.</p></div><p>Эта точка используется для показа каталога и маршрутов.</p><Button onClick={() => back("/")}>Вернуться на главную</Button><DemoNotice /></div>;
+  } else if (path === "/" || path === "/search") {
     const home = path === "/";
     const results = searchPlaces(query, category, surveyed);
     content = (
@@ -310,6 +398,7 @@ function AppContent() {
         <AppHeader
           title={place?.name ?? "Место не найдено"}
           onBack={() => back("/search")}
+          showBackLabel={test1}
         />
         {place && (
           <>
@@ -345,7 +434,10 @@ function AppContent() {
                   routesForPlace(place.id).map(routeCard)
                 ) : (
                   <EmptyState>
-                    <p>Маршрутов пока нет.</p>
+                    <p>{test1 ? "В демо нет маршрута к этому месту." : "Маршрутов пока нет."}</p>
+                    {test1 && <Button variant="secondary" onClick={() => {
+                      setStatus(store.togglePlace(place.id) ? "Избранное обновлено." : "Избранное обновлено только в текущем сеансе.");
+                    }}>{store.favoritePlaceIds.includes(place.id) ? "Убрать место из избранного" : "Сохранить место"}</Button>}
                     <Button variant="secondary" onClick={() => go("/search")}>
                       Вернуться к поиску
                     </Button>
@@ -361,6 +453,7 @@ function AppContent() {
   } else if (routeMatch) {
     content = (
       <RoutePreview
+        isTest1={test1}
         route={route}
         back={() => back("/search")}
         go={go}
@@ -371,13 +464,13 @@ function AppContent() {
       />
     );
   } else if (navigationMatch)
-    content = <Navigation routeId={navigationMatch[1]} />;
-  else if (path === "/survey") content = <Survey />;
+    content = <Navigation key={navigationMatch[1]} routeId={navigationMatch[1]} profile={test1 ? profile : undefined} />;
+  else if (path === "/survey") content = <Survey isTest1={test1} />;
   else if (path === "/favorites")
     content = (
       <>
         <AppHeader title="Избранное" />
-        <h2>Места</h2>
+        <h2 id="favorite-places" tabIndex={-1}>Места</h2>
         {store.favoritePlaceIds.length ? (
           places
             .filter((p) => store.favoritePlaceIds.includes(p.id))
@@ -385,7 +478,7 @@ function AppContent() {
         ) : (
           <p>Пока нет сохранённых мест.</p>
         )}
-        <h2>Маршруты</h2>
+        <h2 id="favorite-routes" tabIndex={-1}>Маршруты</h2>
         {store.favoriteRouteIds.length ? (
           routes
             .filter((r) => store.favoriteRouteIds.includes(r.id))
@@ -397,12 +490,19 @@ function AppContent() {
                   {statusLabels[r.surveyStatus]}
                 </p>
                 <div className="row">
-                  <Button onClick={() => go(`/route/${r.id}`)}>
+                  <Button id={`favorite-${r.id}`} onClick={() => go(`/route/${r.id}`)}>
                     Посмотреть маршрут
                   </Button>
                   <Button
                     variant="secondary"
-                    onClick={() => store.toggleRoute(r.id)}
+                    onClick={(event) => {
+                      const next = event.currentTarget.closest("article")?.nextElementSibling?.querySelector("button");
+                      const persisted = store.toggleRoute(r.id);
+                      if (test1) {
+                        setStatus(persisted ? "Маршрут убран из избранного." : "Маршрут убран только в текущем сеансе.");
+                        requestAnimationFrame(() => (next ?? document.getElementById("favorite-routes"))?.focus());
+                      }
+                    }}
                   >
                     Удалить маршрут
                   </Button>
@@ -412,6 +512,7 @@ function AppContent() {
         ) : (
           <p>Пока нет маршрутов.</p>
         )}
+        {test1 && !store.favoritePlaceIds.length && !store.favoriteRouteIds.length && <Button onClick={() => go("/search")}>Найти место</Button>}
       </>
     );
   else if (path === "/settings")
@@ -419,6 +520,7 @@ function AppContent() {
       <>
         <AppHeader title="Настройки" />
         <div className="settings-form">
+          {test1 && profile && <div className="surface"><p>Режим: {profiles[profile]}</p><Button id="change-profile" variant="secondary" onClick={() => go("/profile")}>Изменить режим</Button></div>}
           <label>
             Тема
             <select
@@ -503,15 +605,23 @@ function AppContent() {
           {confirmReset && (
             <div role="group" aria-label="Подтверждение сброса">
               <p>
-                Удалить настройки, избранное, отчёты и обследования на этом
-                устройстве?
+                Удалить {test1 ? "выбранный режим, " : ""}настройки, избранное,
+                отчёты и обследования на этом устройстве?
               </p>
               <div className="row">
                 <Button
                   variant="danger"
                   onClick={() => {
-                    store.reset();
-                    setConfirmReset(false);
+                    const reset = store.reset();
+                    if (!test1 || reset) {
+                      setConfirmReset(false);
+                      if (test1) {
+                        setRecent([]);
+                        setSearch(initialSearch);
+                        setStatus("");
+                        go("/");
+                      }
+                    } else setStatus("Не удалось удалить данные на устройстве.");
                   }}
                 >
                   Подтвердить сброс
@@ -534,12 +644,14 @@ function AppContent() {
       <>
         <AppHeader title="Страница не найдена" />
         <Button onClick={() => go("/")}>На главную</Button>
+        {test1 && <Button variant="secondary" onClick={() => go("/search")}>К поиску</Button>}
       </>
     );
   if (import.meta.env.DEV && path === "/styleguide") return <Styleguide />;
   return (
-    <div className="shell">
+    <div className={test1 ? "shell test-1" : "shell"} data-profile={test1 ? profile : undefined}>
       <main ref={mainRef}>
+        {test1 && <p className="v3-app-status" role="status">{status}</p>}
         {!store.storageAvailable && (
           <p role="status" className="storage-warning">
             Локальное хранилище недоступно. Изменения могут не сохраниться.
@@ -547,13 +659,13 @@ function AppContent() {
         )}
         {content}
       </main>
-      {!navigationMatch && <BottomNav active={active} />}
+      {!navigationMatch && (!test1 || (["/", "/favorites", "/settings"].includes(path) && !picking)) && <BottomNav active={active} />}
     </div>
   );
 }
 export default function App() {
   return (
-    <StoreProvider>
+    <StoreProvider cacheKey={test1 ? "mbb:prototype:test_1" : undefined}>
       <AppContent />
     </StoreProvider>
   );

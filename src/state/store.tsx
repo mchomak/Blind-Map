@@ -34,6 +34,7 @@ function valid(x: unknown): x is Cache {
   const s = c.settings;
   return (
     !!s &&
+    (s.profile === undefined || s.profile === "map" || s.profile === "text") &&
     ["dark", "light", "contrast"].includes(s.theme) &&
     ["normal", "large", "huge"].includes(s.textScale) &&
     ["short", "standard", "detailed"].includes(s.detailLevel) &&
@@ -61,12 +62,12 @@ function valid(x: unknown): x is Cache {
     )
   );
 }
-export function readCache(storage: StorageLike): {
+export function readCache(storage: StorageLike, key = CACHE_KEY): {
   data: Cache;
   available: boolean;
 } {
   try {
-    const raw = storage.getItem(CACHE_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return { data: defaultCache(), available: true };
     let value: unknown;
     try {
@@ -79,9 +80,9 @@ export function readCache(storage: StorageLike): {
     return { data: defaultCache(), available: false };
   }
 }
-export function writeCache(storage: StorageLike, data: Cache): boolean {
+export function writeCache(storage: StorageLike, data: Cache, key = CACHE_KEY): boolean {
   try {
-    storage.setItem(CACHE_KEY, JSON.stringify(data));
+    storage.setItem(key, JSON.stringify(data));
     return true;
   } catch {
     return false;
@@ -102,11 +103,11 @@ export interface Store extends Cache {
   reset: () => boolean;
 }
 const Context = createContext<Store | null>(null);
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({ children, cacheKey = CACHE_KEY }: { children: ReactNode; cacheKey?: string }) {
   const initial = useRef<{ data: Cache; available: boolean } | null>(null);
   if (!initial.current) {
     try {
-      initial.current = readCache(browserStorage());
+      initial.current = readCache(browserStorage(), cacheKey);
     } catch {
       initial.current = { data: defaultCache(), available: false };
     }
@@ -120,7 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData(next);
     let ok = false;
     try {
-      ok = writeCache(browserStorage(), next);
+      ok = writeCache(browserStorage(), next, cacheKey);
     } catch {
       ok = false;
     }
@@ -163,14 +164,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             surveys: [...dataRef.current.surveys, survey],
           }),
     reset: () => {
-      setAudioMemos({});
       let ok = false;
       try {
-        browserStorage().removeItem(CACHE_KEY);
+        browserStorage().removeItem(cacheKey);
         ok = true;
       } catch {
         ok = false;
       }
+      if (!ok && cacheKey !== CACHE_KEY) {
+        setAvailable(false);
+        return false;
+      }
+      setAudioMemos({});
       const next = defaultCache();
       dataRef.current = next;
       setData(next);

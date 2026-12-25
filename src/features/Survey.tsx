@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ScanLine } from "lucide-react";
 import { routes, surveyCandidates } from "../data";
 import { useStore } from "../state/store";
+import { Button } from "../components/ui";
 import "./session.css";
 
-export function Survey() {
+export function Survey({ isTest1 = false }: { isTest1?: boolean }) {
   const store = useStore();
   const [routeId, setRouteId] = useState(routes[0]?.id || "");
   const [stage, setStage] = useState<"prepare" | "active" | "result" | "saved">(
@@ -13,10 +14,11 @@ export function Survey() {
   const [note, setNote] = useState("");
   const [marked, setMarked] = useState(false);
   const [stored, setStored] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
-  }, [stage]);
+  }, [stage, confirmCancel]);
   const id = useRef(`${Date.now()}-${Math.random()}`);
   const save = () => {
     const ok = store.addSurvey({
@@ -26,13 +28,21 @@ export function Survey() {
       progress: 100,
       observations: [
         ...surveyCandidates.map((candidate) => candidate.description),
-        ...(marked ? [note.trim() || "Объект отмечен вручную"] : []),
+        ...(marked || (isTest1 && note.trim()) ? [note.trim() || "Объект отмечен вручную"] : []),
       ],
       status: "local-pending",
     });
     setStored(ok);
     setStage("saved");
   };
+  if (confirmCancel) return (
+    <section className="session-stack">
+      <h1 ref={heading} tabIndex={-1}>Удалить черновик обследования?</h1>
+      <p>Заметка и ручная отметка будут удалены.</p>
+      <Button onClick={() => setConfirmCancel(false)}>Продолжить обследование</Button>
+      <a className="button button--danger session-link critical" href="#/settings">Удалить и вернуться</a>
+    </section>
+  );
   return (
     <section className="session-stack">
       <p className="session-eyebrow">ДОПОЛНИТЕЛЬНЫЙ РЕЖИМ</p>
@@ -92,7 +102,7 @@ export function Survey() {
       )}
       {stage === "active" && (
         <>
-          <p>Условный прогресс обследования</p>
+          <p>{isTest1 ? routes.find((route) => route.id === routeId)?.name : "Условный прогресс обследования"}</p>
           <progress max="100" value="50" aria-label="Прогресс обследования" />
           <div className="survey-scene surface">
             <svg
@@ -167,17 +177,20 @@ export function Survey() {
               <strong>{candidate.status}</strong>
             </div>
           ))}
-          {marked && <p>Ручная отметка: {note.trim() || "Объект отмечен"}</p>}
+          {(marked || (isTest1 && note.trim())) && <p>Ручная {marked ? "отметка" : "заметка"}: {note.trim() || "Объект отмечен"}</p>}
+          {isTest1 && <Button variant="secondary" onClick={() => setStage("active")}>К заметке</Button>}
           <button className="button button--primary" onClick={save}>
             Сохранить деморезультат
           </button>
         </>
       )}
-      {(stage === "active" || stage === "result") && (
+      {(stage === "active" || stage === "result") && (isTest1 && (marked || note.trim()) ? (
+        <Button variant="quiet" onClick={() => setConfirmCancel(true)}>Отменить обследование</Button>
+      ) : (
         <a className="button button--quiet session-link" href="#/settings">
           Отменить обследование и вернуться
         </a>
-      )}
+      ))}
       {stage === "saved" && (
         <>
           <p role="status">

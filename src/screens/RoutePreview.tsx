@@ -9,19 +9,37 @@ import {
   type Route,
 } from "../data";
 import { useStore } from "../state/store";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Clock, Footprints, TriangleAlert } from "lucide-react";
+import { routesForPlace } from "../data";
+import { RouteStepList } from "../features/RouteStepList";
+import { useDemoPanel } from "./useDemoPanel";
 
 export function RoutePreview({
   route,
   back,
   go,
   start,
+  isTest1 = false,
 }: {
   route?: Route;
   back: () => void;
-  go: (path: string) => void;
+  go: (path: string, replace?: boolean) => void;
   start: (id: string) => void;
+  isTest1?: boolean;
 }) {
   const store = useStore();
+  const details = useDemoPanel<"preview" | "steps">("preview", isTest1);
+  const v3Root = useRef<HTMLDivElement>(null);
+  const [saveStatus, setSaveStatus] = useState("");
+  useEffect(() => {
+    if (!isTest1) return;
+    const heading = v3Root.current?.querySelector("h1");
+    const target = details.restoring.current ? v3Root.current?.querySelector<HTMLButtonElement>("#preview-steps") : heading;
+    details.restoring.current = false;
+    heading?.setAttribute("tabindex", "-1");
+    target?.focus();
+  }, [details.panel, details.restoring, isTest1]);
   const destination = route && places.find((p) => p.id === route.destinationId);
   const steps = route ? stepsForRoute(route.id) : [];
   const observations = route ? observationsForRoute(route.id) : [];
@@ -40,6 +58,56 @@ export function RoutePreview({
       {o.observedAt && ` · ${o.observedAt}`}
     </>
   );
+  if (isTest1) {
+    const alternate = route && routesForPlace(route.destinationId).filter((candidate) => candidate.id !== route.id);
+    const saved = Boolean(route && store.favoriteRouteIds.includes(route.id));
+    if (route && details.panel === "steps") return (
+      <div className="stack" ref={v3Root}>
+        <AppHeader title="Шаги и подробности" onBack={details.close} showBackLabel />
+        <p>{route.name} · {destination?.name}</p>
+        <RouteStepList steps={steps} />
+        {route.entranceDescription && <p><strong>Вход:</strong> {route.entranceDescription}</p>}
+        {[...barriers, ...facts, ...unknown].map((item) => (
+          <div className="surface" key={item.id}><strong>{item.status === "unknown" ? "Неизвестно" : item.type}</strong><p>{describe(item)}</p><p>Источник: {item.source}</p></div>
+        ))}
+        <SpeechControls label="Озвучить маршрут" resetKey={route.id} text={steps.map((step) => step.instructionStandard).join(" ")} />
+        <Button variant="secondary" onClick={details.close}>Вернуться к маршруту</Button>
+      </div>
+    );
+    return (
+      <div className="stack" ref={v3Root}>
+        <AppHeader title={destination?.name ?? "Маршрут недоступен"} onBack={back} showBackLabel />
+        {route ? <>
+          <div className="surface v3-overview">
+            <h2>{route.name}</h2>
+            <div className="row v3-metrics"><span><Footprints aria-hidden="true" /> {route.distanceM} м</span><span><Clock aria-hidden="true" /> ≈ {route.durationMin} мин</span></div>
+            <p>{statusLabels[route.surveyStatus]} по данным демо{route.checkedAt && ` · ${route.checkedAt}`}</p>
+            <p>{freshnessLabels[route.freshness]}</p>
+            {route.recommendationReason && <p><strong>Рекомендуем:</strong> {route.recommendationReason}</p>}
+          </div>
+          {(route.warnings.length > 0 || barriers.length > 0 || unknown.length > 0) && (
+            <div className="v3-warning">
+              <h2><TriangleAlert aria-hidden="true" /> Внимание</h2>
+              <ul>{[...new Set([...route.warnings, ...barriers.map((item) => item.description)])].filter((warning) => !barriers.some((item) => item.description !== warning && item.description.startsWith(warning))).map((warning) => <li key={warning}>{warning}</li>)}
+              {unknown.map((item) => <li key={item.id}>{item.description}</li>)}</ul>
+            </div>
+          )}
+          <Button className="critical" onClick={() => start(route.id)}>Начать демомаршрут <ArrowRight aria-hidden="true" /></Button>
+          <Button id="preview-steps" variant="secondary" onClick={() => details.open("steps")}>Шаги и подробности</Button>
+          {alternate?.map((candidate) => (
+            <Button key={candidate.id} id={`alternate-${candidate.id}`} variant="secondary" onClick={() => { setSaveStatus(""); go(`/route/${candidate.id}`, true); }}>
+              Другой вариант · {candidate.name} · {candidate.distanceM} м · {candidate.durationMin} мин
+            </Button>
+          ))}
+          <Button variant="quiet" onClick={() => setSaveStatus(`${saved ? "Маршрут убран из избранного." : "Маршрут добавлен в избранное."}${store.toggleRoute(route.id) ? "" : " Только в текущем сеансе."}`)}>
+            {saved ? "Убрать маршрут из избранного" : "Добавить маршрут в избранное"}
+          </Button>
+          <p className="v3-app-status" role="status">{saveStatus}</p>
+        </> : <Button onClick={() => go("/search")}>К поиску</Button>}
+        <DemoNotice />
+      </div>
+    );
+  }
   return (
     <>
       <AppHeader title={route?.name ?? "Маршрут не найден"} onBack={back} />

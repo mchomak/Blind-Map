@@ -72,15 +72,18 @@ export function BottomNav({
 export function AppHeader({
   title,
   onBack,
+  showBackLabel = false,
 }: {
   title: string;
   onBack?: () => void;
+  showBackLabel?: boolean;
 }) {
   return (
     <header className="app-header">
       {onBack && (
         <button className="back" onClick={onBack} aria-label="Назад">
           <ArrowLeft aria-hidden="true" />
+          {showBackLabel && <span>Назад</span>}
         </button>
       )}
       <h1>{title}</h1>

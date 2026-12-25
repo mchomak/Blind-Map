@@ -50,6 +50,7 @@ export interface Observation {
   freshness: Freshness;
 }
 export interface AccessibilitySettings {
+  profile?: "map" | "text";
   theme: "dark" | "light" | "contrast";
   textScale: "normal" | "large" | "huge";
   detailLevel: "short" | "standard" | "detailed";
