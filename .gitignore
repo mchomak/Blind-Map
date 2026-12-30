@@ -6,3 +6,11 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .autopilot
+.DS_Store
+Thumbs.db
+.playwright-mcp/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.log
+.venv/

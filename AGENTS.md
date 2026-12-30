@@ -1,54 +1,68 @@
-# Repository Guidelines
+# AGENTS.md — «дойду»
 
-## Project Structure & Scope
+## Проект и цель
 
-This repository currently contains planning documents only:
+«дойду» — кроссплатформенное приложение для самостоятельного ориентирования незрячих и слабовидящих людей по заранее обследованным тифломаршрутам. Основная ценность — собственная проверяемая база маршрутов, ориентиров, препятствий и подробных голосовых инструкций, а не универсальная карта города.
 
-- `MBB_PROJECT_SPEC_v1.0.md` defines the product, accessibility requirements, data model, and acceptance criteria.
-- `MBB_ASTRA_6.3_IMPLEMENTATION_PROMPT.md` describes the engineering contract and staged implementation.
+У проекта уже есть веб-прототип второй версии. Сохраняем его дизайн-систему (Golos Text, текущие цвета, компоненты, настройки доступности) и подтверждённые пользовательские сценарии. Переходим к полноценному устанавливаемому приложению iOS/Android из одной кодовой базы.
 
-There is no application source, test suite, asset directory, or package manifest yet. When implementation begins, follow the suggested structure in the specification and keep demo data separate from UI components. The intended product is a mobile web prototype for accessible pedestrian routes, not a production navigation service.
+## Результат первого MVP
 
-## Build, Test, and Development Commands
+- Устанавливаемое приложение для iOS и Android, с единым исходным кодом.
+- Перенос актуального интерфейса и основных пользовательских сценариев веб-прототипа: поиск по обследованным маршрутам, выбор и предварительный просмотр маршрута, активное сопровождение, избранное, настройки доступности, сообщение о препятствии (в соответствии с аудитом прототипа).
+- Работающий серверный REST API и PostgreSQL/PostGIS: приложение читает маршруты и сохраняет предусмотренные серверные данные; минимум один проверяемый сквозной сценарий с реальной БД, а не только mock-данными.
+- Геолокация смартфона, голосовой синтез, повтор инструкций, автоматическое и ручное продвижение по подтверждённому маршруту, обработка низкой точности GPS и ухода с маршрута.
+- Поддержка VoiceOver/TalkBack, логичного фокуса, доступных названий элементов, контрастных тем, масштабирования текста до 200% без потери функциональности.
+- Режим обследования волонтёрами, загрузка видео и обработка нейросетью — **за пределами первого MVP**. Не реализовывать их заранее.
 
-The planned stack is React, TypeScript, Vite, standard CSS, and Lucide icons. After the application and its scripts are created, the documents prescribe:
+## Утверждённый стек
 
-- `npm install` — install dependencies.
-- `npm run dev` — start the local development server.
-- `npm run build` — produce a static build.
-- `npm run preview` — serve the production build locally.
-- `npm run typecheck` — check TypeScript types.
+- Mobile: React Native + Expo + TypeScript; Expo Router; Expo Location, Speech, SecureStore и SQLite по необходимости. Нативные development builds для реального тестирования.
+- Backend: Python + FastAPI, REST API, OpenAPI; SQLAlchemy/Alembic для доступа и миграций БД.
+- Database: PostgreSQL + PostGIS.
+- Инфраструктура: единый Git-репозиторий, Docker Compose для локального backend/БД, автоматизированные проверки. На старте — модульный монолит.
+- Офлайн: архитектура локального хранения и синхронизации; SQLite для скачанных маршрутов и локального прогресса. Полноценное офлайн-сопровождение — целевая функция, реализуемая итеративно.
+- Будущее: S3-совместимое хранилище, отдельный Python AI worker и очередь задач для обработки видео. Не добавлять инфраструктуру без текущей необходимости.
 
-These commands are not available in the current repository. Add and document any lint or test commands when their tooling is introduced.
+## Архитектура репозитория
 
-## Coding Style & Accessibility
+Рекомендуемая структура (уточнить после аудита):
 
-Use shared design tokens and reusable, semantic components; avoid duplicate design systems and unnecessary dependencies. Keep application state and demo data separate from presentation. Prefer clear TypeScript types, accessible names, visible keyboard focus, and layouts that accommodate larger text. Follow existing formatting and naming conventions once established; no formatter or indentation standard is currently configured.
+- `apps/mobile/` — единое приложение iOS/Android.
+- `services/api/` — основной backend.
+- `packages/` — общие дизайн-токены и TypeScript API-клиент, если это оправдано.
+- `infra/` — Docker, окружения и развёртывание.
+- `docs/` — архитектура, план, инструкции, критерии приёмки.
+- `legacy/web/` — исходный веб-прототип и необходимые ему зависимости/ассеты, временно и без потери возможности сверки.
+- Позднее: `services/ai-worker/`, `apps/admin/`.
 
-## Testing Guidelines
+Веб-прототип — источник истины для переноса, а не заготовка для WebView. Не удалять его, пока не подтверждён паритет перенесённых функций и не получено разрешение на удаление. Учитывать существующие незакоммиченные изменения.
 
-The implementation plan calls for unit tests of important pure logic, including search, recommendations, navigation progression, and storage fallback, plus browser smoke tests for key journeys. No framework, naming convention, or coverage threshold is configured yet. Check keyboard navigation, focus, contrast, and mobile layouts; report assistive technology checks that could not be performed.
+## Маршруты, карты и безопасность
 
-## Commits & Pull Requests
+- Только заранее обследованные и подтверждённые маршруты. Не строить путь по необследованным участкам и не выполнять автоматическое перепрокладывание за их пределами.
+- Маршруты хранятся независимо от карты: WGS84, GeoJSON, геометрия PostGIS, направленные участки, контрольные точки, ориентиры, препятствия, инструкции, версия, дата и статус проверки.
+- Приоритет — доступный пошаговый режим с голосом и без обязательной карты. Упрощённая высококонтрастная схема — альтернативный вид. Подробная карта — опционально, особенно для обследования/модерации.
+- Не привязываться к Яндекс Картам. Внешние геокодеры/провайдеры подключать через сменный адаптер при реальной необходимости и с соблюдением лицензий. MapLibre — возможный будущий движок карты, не условие MVP.
+- Поиск в MVP — по собственной базе подтверждённых маршрутов/точек. Не выдавать необследованный путь за доступный.
+- Не считать GPS точным на уровне бордюра; учитывать погрешность, неоднозначность участков, потерю сигнала. Предусмотреть ручное подтверждение ориентира, повтор и сообщение об отклонении/неопределённости. Не давать разрешение на пересечение дороги на основании GPS.
+- Система — вспомогательное средство ориентирования, не гарантия безопасности и не замена трости, собаки-проводника или навыков самостоятельного передвижения.
+- Не собирать лишние персональные данные; защищать секреты, разделять права и хранить пользовательские данные в подходящей для требований РФ инфраструктуре.
 
-No Git history is available to establish a commit convention. Use concise, descriptive commit subjects. Pull requests should explain the change, reference relevant specification sections or issues, list checks performed, and include screenshots for visible UI changes. Identify untested accessibility scenarios and any deviations from the specification.
+## Правила разработки и тестирования
+
+- Сначала аудит текущего кода, затем план и реализация маленькими проверяемыми этапами; не делать масштабный рефакторинг без причины.
+- Целевой сценарий первого года — до 10 000 активных пользователей в месяц, не 10 000 одновременных. Не вводить Kubernetes/микросервисы заранее.
+- Доступность — обязательный критерий готовности, а не косметическая задача.
+- Windows: статический анализ, unit/integration/API/DB тесты, Android-сборка и доступные Android-проверки. macOS/Xcode и физический iPhone нужны для iOS-сборки и проверки VoiceOver. Физический Android нужен для TalkBack и датчиков.
+- Не объявлять тест успешным, если он не выполнен; фиксировать платформу, команды, результаты и оставшиеся ручные проверки.
+- Каждый этап заканчивается воспроизводимой контрольной точкой с инструкцией запуска и критериями приёмки. Не переходить к следующему этапу при критическом дефекте.
 
 <!-- autopilot:start -->
-# MBB current implementation
-Mobile React/TypeScript/Vite prototype with fictional routes and position.
+## Работа с мобильным MVP
 
-## Commands
-`npm install`, `npm run dev`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`.
-One Vitest file: `npx vitest run src/data/index.test.ts`. E2E uses Chrome and port 43179.
-Stop an existing Vite dev server before E2E or set `E2E_BASE_URL` to its URL. `E2E_PREVIEW=1` uses preview after build; `E2E_BASE_URL` disables automatic server startup.
-Audit a running dev server with Chrome: `node scripts/check-ui.mjs http://127.0.0.1:5173`, substituting its URL.
-
-## Architecture
-`src/main.tsx` mounts the app; `src/App.tsx` handles hash routes and focus.
-`src/data/index.ts` provides demo data and search/recommendation functions; `src/state/store.tsx` manages settings, favorites and local records.
-`src/screens/` contains screens and routing; `src/features/` contains navigation and survey; `src/voice/` contains speech and recording.
-`src/components/ui.tsx`, `src/styles/` and `src/styleguide/` contain shared UI; `docs/` describes the demo and design.
-Vitest files are adjacent to modules; browser tests are in `e2e/`. Local storage failures are handled in the UI.
-Voice features require user action and browser support. There is no real navigation, GPS or server.
-Autopilot run in .autopilot, full mode.
+- `apps/mobile/app` содержит экраны Expo Router. Политика продвижения, сессия и отчёты находятся в `apps/mobile/src/guidance`. Значение `EXPO_PUBLIC_CALIBRATED_AUTO` оставляйте не заданным до полевой калибровки. Для тестовых маршрутов используйте симуляцию и ручное продвижение.
+- `infra/compose.yaml` запускает `services/api` и PostgreSQL/PostGIS. API слушает локальный порт 18462. Старт применяет миграции и загружает синтетический каталог. Для браузера и телефона `EXPO_PUBLIC_API_URL` задаёт адрес API с суффиксом `/api/v1`. Параметры LAN и запуск описаны в [README](README.md).
+- Из корня выполните `npm --prefix apps/mobile ci`, затем `npm --prefix apps/mobile test`, `npm --prefix apps/mobile run typecheck` и `npm --prefix apps/mobile run lint`. Команда `npx expo export --platform all --output-dir dist-final` из `apps/mobile` проверяет экспорт web и JavaScript-пакетов. Для проверки исходного прототипа запускайте команды из `legacy/web`.
+- [Контрольная точка Windows и открытые проверки на устройствах](docs/acceptance/mobile-2026-12-30.md). [API и интеграционные тесты](services/api/README.md).
 <!-- autopilot:end -->
